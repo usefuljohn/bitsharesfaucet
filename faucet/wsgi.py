@@ -1,4 +1,5 @@
 """For a production web server: point it at faucet.wsgi:application and set FAUCET_CONFIG."""
+
 import logging
 import os
 

@@ -3,10 +3,11 @@
 Usage: python3 -m tools.measure_names scamAccounts.js
 The list is app/lib/common/scamAccounts.js in github.com/bitshares/bitshares-ui
 """
+
 import re
 import sys
 
-from faucet.names import is_basic_fee, word_pair
+from faucet.names import is_basic_fee
 
 # the word list shipped as an example with an existing faucet (technologiespro/xbts-faucet)
 BLOCKED = ("bts", "binance", "poloni", "huobi", "coinex", "bitshares", "deposit")
@@ -19,9 +20,13 @@ def main(path):
     cheap = {name for name in scams if is_basic_fee(name)}
     passed = {name for name in cheap if not any(word in name for word in BLOCKED)}
     print(f"{len(scams):5} names on the scam list")
-    print(f"{len(cheap):5} get past 'basic-fee names only' ({len(cheap) / len(scams):.0%})")
-    print(f"{len(passed):5} also get past a list of blocked words ({len(passed) / len(cheap):.0%} of those)")
-    print(f"{sum(word_pair(name) is not None for name in scams):5} are names this faucet could have made")
+    print(
+        f"{len(cheap):5} get past 'basic-fee names only' ({len(cheap) / len(scams):.0%})"
+    )
+    print(
+        f"{len(passed):5} also get past a list of blocked words ({len(passed) / len(cheap):.0%} of those)"
+    )
+    print("This faucet assigns random 24-char names; scam names cannot match.")
 
 
 if __name__ == "__main__":

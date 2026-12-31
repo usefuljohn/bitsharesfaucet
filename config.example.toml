@@ -4,21 +4,82 @@
 # "live" creates real accounts and spends real BTS.
 mode = "preview"
 
-# Pays for the accounts. Must be a lifetime member. Use one that holds only a small balance.
+# Pays for the accounts. Must be a lifetime member. Use one that holds only a small
+# balance, because its active key will live on this server.
 registrar = "your-registrar-account"
 nodes = ["https://api.bitshares.dev/rpc", "https://api.bts.mobi/rpc"]
 
 # Live mode only: a file holding the registrar's active private key and nothing else.
+# Make it readable only by the faucet user: chmod 600 registrar.key
 # key_file = "registrar.key"
 
-# Spending limits. Leave accounts_in_total at 1 until the first real account is confirmed.
-max_fee = 10                       # BTS, for one account
-accounts_in_total = 1
-accounts_per_day = 25
-accounts_per_network_per_day = 2   # one IPv4 address, or one IPv6 /64
-offers_per_network_per_hour = 10
-offer_minutes = 30
+# ---- Spending limits ----
+# Leave accounts_in_total at 1 until the first real account is confirmed on-chain,
+# then raise it. Every limit below protects your balance; a bot with many IP
+# addresses can still cost you at most accounts_per_day fees.
+max_fee = 10                       # BTS, the most this faucet will ever pay for one account
+accounts_in_total = 1              # Hard cap on total accounts ever created. Start at 1; raise only after a live registration is confirmed.
+accounts_per_day = 25              # Max accounts per calendar day, across all networks. A human registers once; this caps total daily exposure.
+accounts_per_network_per_day = 2   # One IPv4 /32 or IPv6 /64 per day. Shared networks (mobile) share this, which is why accounts_per_day is the real backstop.
+accounts_per_network_per_hour = 5  # Per network per hour. Lets a human retry after a failure, blocks rapid bot loops.
+offers_per_network_per_hour = 10   # Name requests per network per hour. Humans won't notice; bots that scrape names get throttled.
+offer_minutes = 30                 # How long an offer (three names) stays valid. Plenty of time for a human to copy keys into a wallet.
+
+# ---- Request-rate spam defenses (no wallet changes needed) ----
+# These count every raw API request per network, not just registrations. They
+# stop scanners and bots at the door before any business logic runs, and cost
+# humans nothing. A person makes a handful of requests; a bot makes thousands.
+
+# Max raw API requests per network per hour. 60 is plenty for a person reading
+# three names and registering once; it punishes scrapers that hammer endpoints.
+requests_per_network_per_hour = 60
+# Max raw API requests per network per day. Backstop for the hourly limit.
+requests_per_network_per_day = 300
+
+# Failure-based blocking: max refusals (bad keys, forged offers, bad proof of
+# work) per network per hour before the network is blocked for the rest of the
+# hour. Typoing a key once or twice is fine; hammering malformed requests is not.
+max_refusals_per_hour = 10
+
+# Naming scheme: "random" (24-char alnum) or "wordlist" (maple-river-42)
+naming_scheme = "random"
+
+# ---- Spam defenses ----
+# These are layered from cheapest to most expensive. Cheap checks reject bots
+# and typos immediately; expensive checks (Proof of Work) run last so humans
+# only solve a challenge once everything else has passed.
+
+# Honeypot: field names that, if present in a registration request, mark it as a bot.
+# Real wallets never send these, so enabling them costs humans nothing and catches
+# form-spam bots that blindly fill every field. Recommended on by default.
+honeypot_fields = ["website", "url"]
+
+# Minimum seconds between receiving an offer and registering it.
+# A human needs seconds to read names and copy keys; a bot registers instantly.
+# Set 5-10 to slow bots without annoying a person. 0 disables.
+min_offer_age_seconds = 5
+
+# Browser fingerprinting: hash of headers to identify clients beyond IP.
+# Useful for browser-based wallets; less useful for desktop/mobile apps that
+# don't send consistent headers. Disabled by default.
+# fingerprint_enabled = false
+# fingerprint_fields = ["user-agent", "accept-language", "accept-encoding"]
+# fingerprint_per_hour = 5
+# fingerprint_per_day = 10
+
+# Proof of Work (CPU hashcash and/or RAM memory-hard). Raises the cost of
+# automated requests but also makes humans wait and drains mobile battery.
+# Keep disabled unless you are under active abuse; enable one or both only then.
+# CPU PoW: difficulty = leading zero bits required in SHA256(challenge + nonce).
+# Each bit doubles the work. 20 is about one million hashes.
+pow_cpu = 0
+# RAM PoW: memory_kib = KiB to allocate and process (1024 = 1 MiB),
+# iterations = passes over the memory buffer.
+pow_ram_kib = 0
+pow_ram_iterations = 1
 
 # Wallets allowed to use this faucet from a browser, and your own web server in front of it.
+# Strict origin binding: every /api/ request must carry an Origin header listed here;
+# requests without one get 403. The root / info endpoint stays public.
 wallet_origins = ["http://127.0.0.1:8097"]
 trusted_proxies = ["127.0.0.1"]
