@@ -193,8 +193,14 @@ class Faucet:
 
     def check(self):
         """Facts to show, and reasons not to run. Only looks; changes nothing."""
-        registrar, referrer = self._payers()
         found = []
+        try:
+            return self._look(found), found
+        except (chain.ChainError, Refused) as error:  # no answer, a missing account, or a fee over max_fee
+            return {}, [*found, f"the check could not finish: {error}"]
+
+    def _look(self, found):
+        registrar, referrer = self._payers()
         for account in (registrar, referrer):
             if account["lifetime_referrer"] != account["id"]:
                 found.append(f"{account['name']} is not a lifetime member")
@@ -211,4 +217,4 @@ class Faucet:
         fee, balance = operation["fee"]["amount"], self.node.balance(registrar["id"])
         if balance < fee:
             found.append("the registrar cannot pay for one account")
-        return {"registrar": registrar["name"], "fee": f"{fee / UNIT} BTS", "balance": f"{balance / UNIT} BTS"}, found
+        return {"registrar": registrar["name"], "fee": f"{fee / UNIT} BTS", "balance": f"{balance / UNIT} BTS"}

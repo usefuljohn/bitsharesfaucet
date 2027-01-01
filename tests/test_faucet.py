@@ -280,6 +280,36 @@ class WhatHappened(Case):
         self.assertRaises(chain.ChainError, node.account, "x")
 
 
+class Check(Case):
+    """The operator's check gives reasons, never a traceback."""
+
+    def setUp(self):
+        super().setUp()
+        self.node.accounts["payer"]["active"] = {"weight_threshold": 1, "key_auths": [[KEY, 1]]}
+        self.node.balance = lambda account: 10**9
+        self.node.hex_of = lambda tx: chain.serialize(tx).hex()
+
+    def test_all_well(self):
+        facts, problems = self.faucet().check()
+        self.assertEqual((facts["registrar"], facts["fee"], problems), ("payer", "4.89819 BTS", []))
+
+    def test_no_node_answers(self):
+        self.node.account = lambda name: WhatHappened.fail_to_answer()
+        self.assertEqual(self.faucet().check(), ({}, ["the check could not finish: offline"]))
+
+    def test_registrar_does_not_exist(self):
+        del self.node.accounts["payer"]
+        [problem] = self.faucet().check()[1]
+        self.assertIn("does not exist", problem)
+
+    def test_keeps_what_it_found_before_it_had_to_stop(self):
+        self.node.accounts["payer"]["lifetime_referrer"] = "1.2.3"
+        self.node.cost = 10 * 100_000 + 1
+        member, *_, fee = self.faucet().check()[1]
+        self.assertIn("not a lifetime member", member)
+        self.assertIn("costs more", fee)
+
+
 class Web(Case):
     def call(self, app, method, path, body=None, **environ):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
