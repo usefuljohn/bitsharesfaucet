@@ -12,6 +12,7 @@ from .store import LimitReached
 log = logging.getLogger("faucet")
 UNIT = 100_000  # BTS has five decimals
 LIFETIME = 30  # seconds the network has to accept a registration
+PATIENCE = 90  # seconds to spend sending a registration and finding out what became of it
 KEYS = ("owner_key", "active_key", "memo_key")
 
 
@@ -146,7 +147,7 @@ class Faucet:
 
     def _send(self, transaction, name, keys):
         """'created', 'failed' or 'unknown'. Trusts what is on the chain, not the node's reply."""
-        refused = False
+        refused, give_up = False, self.clock() + PATIENCE
         try:
             self.node.broadcast(transaction)
         except chain.NodeRefused as error:
@@ -156,6 +157,7 @@ class Faucet:
             log.warning("no clear answer while sending %s: %s", name, error)
         expired = chain.parse_time(transaction["expiration"]) + timedelta(seconds=6)  # two blocks to be sure
         for _ in range(40):
+            began = self.clock()
             try:
                 # ask the time first: once it has run out, an account that is still missing will never appear
                 too_late = chain.parse_time(self.node.head()["time"]) > expired
@@ -168,6 +170,9 @@ class Faucet:
             except chain.ChainError as error:
                 log.warning("could not look up %s: %s", name, error)
             self.sleep(2)
+            now = self.clock()
+            if now + (now - began) > give_up:  # slow nodes: another look could outlast the web server's patience
+                break
         return "unknown"
 
     # ---- limits ----

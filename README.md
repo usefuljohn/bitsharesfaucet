@@ -46,7 +46,7 @@ Apart from `offer`, step 3 is the request bitshares-ui already sends. Errors loo
        limit_req_status 429;
        proxy_pass http://127.0.0.1:8098;
        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-       proxy_read_timeout 120s;
+       proxy_read_timeout 180s;
    }
    ```
    The `limit_req` lines turn away floods before they reach the faucet. Keep the burst generous: a browser sends two requests to register one account, and can't read nginx's reply when it is turned away. If nginx is behind a CDN, set up its `real_ip` module first, or all visitors will share one limit.

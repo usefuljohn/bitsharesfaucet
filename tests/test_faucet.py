@@ -254,6 +254,26 @@ class WhatHappened(Case):
         faucet, result = self.go()
         self.assertEqual((result, faucet.store.summary()["unknown"]["accounts"]), (504, 1))
 
+    def test_hanging_nodes_do_not_keep_the_visitor_waiting(self):
+        faucet = self.faucet()
+        request = self.request(faucet.offer("a"))
+
+        def pass_time(seconds):
+            self.now += seconds
+
+        def hang(*_):
+            pass_time(16)  # two nodes, eight seconds each
+            raise chain.ChainError("timed out")
+
+        def send_then_hang(tx):
+            self.node.head = self.node.account = hang
+            hang()
+
+        self.node.broadcast, faucet.sleep = send_then_hang, pass_time
+        self.assertIn("may have been created", self.refused(504, faucet.register, request, "a"))
+        self.assertLessEqual(self.now - NOW, 90)
+        self.assertEqual(faucet.store.summary()["unknown"]["accounts"], 1)
+
     @staticmethod
     def fail_to_answer():
         raise chain.ChainError("offline")
